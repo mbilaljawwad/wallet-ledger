@@ -1,0 +1,21 @@
+# Auto-merged by `docker compose up`/`build` with no extra flags — this is what
+# gives local development hot reload for free. It builds the Dockerfile's `dev`
+# stage (air) instead of the production `final` stage, and bind-mounts the repo
+# so air rebuilds on every saved .go file.
+#
+# For a production-shaped build/run that ignores this file entirely:
+#   docker compose -f docker-compose.yml up --build
+
+services:
+  api:
+    image: wallet-ledger-api:dev
+    build:
+      target: dev
+    volumes:
+      - .:/src
+      - go-mod-cache:/go/pkg/mod
+      - go-build-cache:/root/.cache/go-build
+
+volumes:
+  go-mod-cache:
+  go-build-cache:

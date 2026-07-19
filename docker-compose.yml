@@ -1,0 +1,68 @@
+name: wallet-ledger
+
+x-postgres-env: &postgres-env
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_USER: ${DB_USER:-postgres}
+  DB_PASSWORD: ${DB_PASSWORD:-postgres}
+  DB_NAME: ${DB_NAME:-wallet_ledger}
+  DB_SSLMODE: ${DB_SSLMODE:-disable}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-wallet_ledger}
+      # Faster fsync-safe writes for local/dev use; drop this for a durability-critical prod setup.
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-wallet_ledger}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+    networks:
+      - wallet-ledger
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      cache_from:
+        - wallet-ledger-api:latest
+    image: wallet-ledger-api:latest
+    restart: unless-stopped
+    environment:
+      <<: *postgres-env
+      GRPC_ADDR: ${GRPC_ADDR:-:50051}
+    ports:
+      - "${GRPC_PORT:-50051}:50051"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 256M
+    networks:
+      - wallet-ledger
+
+networks:
+  wallet-ledger:
+    driver: bridge
+
+volumes:
+  postgres_data:
